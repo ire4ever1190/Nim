@@ -470,6 +470,17 @@ proc matchType(c: PContext; fo, ao: PType; m: var MatchCon): bool =
     result = false
     if a.kind == tySet:
       result = matchType(c, f.elementType, a.elementType, m)
+  of tyProc:
+    # Iterator types are `tyProc` + `tfIterator` (checked by `sameFlags`).
+    # Matched structurally so that type variables inside the proc type can
+    # still bind, but the calling convention, arity and effect flags must be
+    # identical (mirrors `sameType` for proc types).
+    let ak = a.skipTypes(ignorableForArgType)
+    if ak.kind == tyProc and ak.callConv == f.callConv and
+       f.kidsLen == ak.kidsLen and sameFlags(f, ak):
+      # the return type can be nil (void), which `matchReturnType` handles
+      result = matchReturnType(c, f[0], ak[0], m) and
+               matchKids(c, f, ak, m, start = 1)
   else:
     result = false
   if result and ao.kind == tyGenericParam:

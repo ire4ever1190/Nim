@@ -614,3 +614,40 @@ proc checkEqual2[T: Dollarable; S: Dollarable](x: T, y: S) =
   echo $y
 
 checkEqual2(5, "test")
+
+# proc and iterator typed parameters (bare and nested in seq/ref) must be
+# matchable, and mismatches in their param/return types must still be rejected
+block:
+  type
+    Callback = proc (a: int): int {.closure.}
+    Counter = iterator (): int {.closure.}
+
+    HasCallback = concept
+      proc p(x: Self, cb: Callback)
+      proc q(x: Self, cbs: seq[Callback])
+      proc r(x: Self, it: Counter)
+      proc s(x: Self, cb: ref Callback)
+      proc v(x: Self, cb: proc (a: int))
+    # same shape, but spelled out anonymously
+    HasAnonCallback = concept
+      proc p(x: Self, cb: proc (a: int): int)
+    WrongParam = concept
+      proc p(x: Self, cb: proc (a: string): int)
+    WrongReturn = concept
+      proc p(x: Self, cb: proc (a: int): string)
+
+    Impl = object
+
+  proc p(x: Impl, cb: Callback) = discard
+  proc q(x: Impl, cbs: seq[Callback]) = discard
+  proc r(x: Impl, it: Counter) = discard
+  proc s(x: Impl, cb: ref Callback) = discard
+  proc v(x: Impl, cb: proc (a: int)) = discard
+
+  proc takesCallback(x: HasCallback) = discard
+  takesCallback(Impl())
+
+  assert Impl is HasCallback
+  assert Impl is HasAnonCallback
+  assert Impl isnot WrongParam
+  assert Impl isnot WrongReturn
